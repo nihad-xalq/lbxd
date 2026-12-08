@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { FilmList, Museum, Tally, Work } from "@/lib/types";
 import { Signature } from "@/components/Signature";
@@ -21,6 +21,7 @@ export function MuseumView({
   profilePending?: boolean;
 }) {
   const [open, setOpen] = useState<Work | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [fetchedAvatar, setFetchedAvatar] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const avatar = museum.avatarUrl || fetchedAvatar;
@@ -40,8 +41,24 @@ export function MuseumView({
   }, [museum.avatarUrl, museum.source, museum.username]);
 
   useEffect(() => {
-    document.title = `${museum.displayName} · Salon`;
+    document.title = `${museum.displayName} · myboxdmuseum`;
   }, [museum.displayName]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    function onResize() {
+      if (window.matchMedia("(min-width: 801px)").matches) setMenuOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -71,61 +88,81 @@ export function MuseumView({
   if (showFigures) {
     push(
       "figures",
-      "The figures",
+      "Scoreboard",
       museum.source === "diary"
-        ? "Ratings cover every film on the profile. Decades and dates are only the films in this hanging."
+        ? "Every star on the profile. Decades and dates here are only the films on this page."
         : "Drawn from the diary in the export.",
     );
   }
   if (museum.works.length) {
     push(
       "hang",
-      museum.source === "diary" ? "The current hang" : "The diary",
+      museum.source === "diary" ? "Fresh watches" : "The diary",
       museum.source === "diary"
-        ? "Newest entries from the public feed. A like, or a rating of four and a half, takes a larger frame."
+        ? "The newest logs. A heart, or a really high rating, gets a bigger poster."
         : "Every diary entry in the export, by the year it was watched. Title plates stand in for posters.",
     );
   }
   if (museum.likes.length) {
     push(
       "liked",
-      "Liked",
+      "Loved",
       museum.source === "diary"
-        ? "Hearts from this same selection."
+        ? "The ones that got a heart."
         : "Every film marked liked. Ratings come from the ratings file when it has one.",
     );
   }
   if (museum.reviews.length) {
     push(
       "writing",
-      "The writing",
+      "Reviews",
       museum.source === "diary"
-        ? "Entries that carry a review, not only a date."
+        ? "Not just a date. You actually wrote about these."
         : "Reviews from the export, in the order Letterboxd filed them.",
     );
   }
   if (museum.lists.length) {
     push(
       "lists",
-      "Other exhibitions",
+      "Lists",
       museum.source === "diary"
-        ? "Lists Letterboxd includes in the diary feed."
+        ? "Lists that showed up alongside these watches."
         : "Lists from the export, named as the files were named.",
     );
   }
   if (museum.waiting.length) {
-    push("waiting", "The holding room", "Films still on the watchlist.");
+    push("waiting", "Up next", "Saved for another night.");
   }
 
   const roomById = (id: string) => rooms.find((room) => room.id === id);
 
   return (
     <div className="salon">
-      <header className="bar">
+      <header className={menuOpen ? "bar menu-open" : "bar"}>
+        {menuOpen ? (
+          <button type="button" className="menu-scrim" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
+        ) : null}
         <Link className="brand" href="/">
-          Salon
+          myboxdmuseum
         </Link>
-        <nav className="rooms-nav" aria-label="Rooms">
+        <button
+          type="button"
+          className="menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="rooms-menu"
+          onClick={() => setMenuOpen((current) => !current)}
+        >
+          <span className="menu-bars" aria-hidden="true" />
+          <span className="menu-label">{menuOpen ? "Close" : "Menu"}</span>
+        </button>
+        <nav
+          id="rooms-menu"
+          className="rooms-nav"
+          aria-label="Rooms"
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("a")) setMenuOpen(false);
+          }}
+        >
           <a href="#foyer">Entrance</a>
           {favorites.length ? <a href="#favorites">Favorites</a> : null}
           {rooms.map((room) => (
@@ -133,25 +170,47 @@ export function MuseumView({
               {room.title}
             </a>
           ))}
-        </nav>
-        {avatar ? (
-          <a
-            className="bar-portrait"
-            href={museum.profileUrl}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={museum.displayName}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- Letterboxd already serves the portrait */}
-            <img src={avatar} alt="" />
+          <a className="menu-out" href={museum.profileUrl} target="_blank" rel="noreferrer">
+            Letterboxd
           </a>
-        ) : null}
-        <a className="external" href={museum.profileUrl} target="_blank" rel="noreferrer">
-          Letterboxd
-        </a>
+        </nav>
+        <div className="bar-tools">
+          {avatar ? (
+            <a
+              className="bar-portrait"
+              href={museum.profileUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={museum.displayName}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- Letterboxd already serves the portrait */}
+              <img src={avatar} alt="" />
+            </a>
+          ) : null}
+          <a className="external" href={museum.profileUrl} target="_blank" rel="noreferrer">
+            Letterboxd
+          </a>
+        </div>
       </header>
 
       <section className="foyer" id="foyer">
+        <div className="identity">
+          {avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element -- Letterboxd already serves the portrait
+            <img className="portrait" src={avatar} alt="" />
+          ) : null}
+          <div className="identity-copy">
+        <p className="eyebrow">{museum.source === "diary" ? "Now showing" : "From the archive"}</p>
+        <h1>{museum.displayName}</h1>
+        <p className="lede">
+          {museum.source === "diary"
+            ? "The latest films, ratings, and notes, just as they were logged. About fifty fit up here."
+            : "Hung from a Letterboxd export. The file was read in this browser and is not sent on."}
+        </p>
+        {museum.bio ? <p className="bio">{museum.bio}</p> : profilePending ? <p className="bio shimmer-line" /> : null}
+          </div>
+        </div>
+        <div className="foyer-row">
         {profilePending ? (
           <FavoritePlaceholders />
         ) : favorites.length ? (
@@ -164,20 +223,7 @@ export function MuseumView({
             </div>
           </div>
         ) : null}
-        <div className="identity">
-          {avatar ? (
-            // eslint-disable-next-line @next/next/no-img-element -- Letterboxd already serves the portrait
-            <img className="portrait" src={avatar} alt="" />
-          ) : null}
-          <div>
-        <p className="eyebrow">{museum.source === "diary" ? "A public hanging" : "From the archive"}</p>
-        <h1>{museum.displayName}</h1>
-        <p className="lede">
-          {museum.source === "diary"
-            ? "The latest entries from a public diary, hung as they stand. The feed holds about fifty. The rest of a life in films is in the export."
-            : "Hung from a Letterboxd export. The file was read in this browser and is not sent on."}
-        </p>
-        {museum.bio ? <p className="bio">{museum.bio}</p> : profilePending ? <p className="bio shimmer-line" /> : null}
+        <div className="profile-stats">
         {profilePending ? (
           <dl className="counts" aria-busy="true" aria-label="Loading profile totals">
             {["Watched", "This year", "Reviews", "Watchlist"].map((label) => (
@@ -197,11 +243,11 @@ export function MuseumView({
             <Figure label="Watchlist" value={figures.watchlist} href={`${profileBase}watchlist/`} />
           </dl>
         ) : null}
-        <p className="eyebrow hang-note">{museum.source === "diary" ? "In this hanging" : "In the archive"}</p>
+        <p className="eyebrow hang-note">{museum.source === "diary" ? "On this page" : "In the archive"}</p>
         <dl className="counts counts-hang">
-          <Count label="On the wall" value={museum.works.length} href="#hang" />
-          <Count label="Liked" value={museum.likes.length} href="#liked" />
-          <Count label="Writing" value={museum.reviews.length} href="#writing" />
+          <Count label="Fresh" value={museum.works.length} href="#hang" />
+          <Count label="Loved" value={museum.likes.length} href="#liked" />
+          <Count label="Reviews" value={museum.reviews.length} href="#writing" />
           {!figures && museum.watchedCount ? (
             <div>
               <dt>Watched</dt>
@@ -209,20 +255,7 @@ export function MuseumView({
             </div>
           ) : null}
         </dl>
-        {museum.source === "diary" ? (
-          <p className="aside">
-            <Link href="/archive">Bring an export</Link>
-            <span aria-hidden="true"> · </span>
-            <a href="https://letterboxd.com/settings/data/" target="_blank" rel="noreferrer">
-              Get it from Letterboxd
-            </a>
-          </p>
-        ) : (
-          <p className="aside">
-            <Link href="/">Hang a public diary</Link>
-          </p>
-        )}
-          </div>
+        </div>
         </div>
       </section>
 
@@ -232,43 +265,41 @@ export function MuseumView({
             {profilePending ? (
               <figure className="chart-card chart-wide" aria-busy="true">
                 <figcaption>
-                  <h3>How the ratings fall</h3>
+                  <h3>Star spread</h3>
                   <p className="loading-status chart-loading-status">
                     <span className="loading-dot" aria-hidden="true" />
-                    Fetching the profile
+                    Getting the stats
                   </p>
                 </figcaption>
-                <div className="chart-up chart-pending">
-                  {[18, 8, 28, 40, 55, 36, 72, 48, 100, 22].map((height, index) => (
-                    <span key={index} className="chart-pending-bar" style={{ height: `${height}%` }} />
-                  ))}
-                </div>
+                <svg className="line-pending" viewBox="0 0 320 150" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M8 118 C 46 118, 62 86, 98 82 S 154 28, 190 44 S 248 108, 312 22" />
+                </svg>
               </figure>
             ) : histogram.some((bar) => bar.count) ? (
               <figure className="chart-card chart-wide">
                 <figcaption>
-                  <h3>How the ratings fall</h3>
-                  <p>{museum.histogram?.length ? "Every rated film." : "Ratings in this selection."}</p>
+                  <h3>Star spread</h3>
+                  <p>{museum.histogram?.length ? "Every film you rated." : "Just the films on this page."}</p>
                 </figcaption>
-                <Upright bars={histogram} />
+                <LineChart bars={histogram} />
               </figure>
             ) : null}
             {decadeBars.length ? (
               <figure className="chart-card">
                 <figcaption>
-                  <h3>When they were made</h3>
-                  <p>Release decades.</p>
+                  <h3>Release years</h3>
+                  <p>When they came out.</p>
                 </figcaption>
-                <Flat bars={decadeBars} />
+                <LineChart bars={decadeBars} />
               </figure>
             ) : null}
             {seenBars.length ? (
               <figure className="chart-card">
                 <figcaption>
-                  <h3>When they were seen</h3>
-                  <p>{/^\d{4}$/.test(seenBars[0]?.label ?? "") ? "By year." : "By month."}</p>
+                  <h3>Watch dates</h3>
+                  <p>{/^\d{4}$/.test(seenBars[0]?.label ?? "") ? "The years you pressed play." : "The months you pressed play."}</p>
                 </figcaption>
-                <Flat bars={seenBars} />
+                <LineChart bars={seenBars} />
               </figure>
             ) : null}
           </div>
@@ -280,7 +311,7 @@ export function MuseumView({
           {museum.source === "archive" ? (
             <YearHang works={museum.works} onOpen={setOpen} />
           ) : (
-            <Wall label="Current hang">
+            <Wall label="Fresh watches">
               {museum.works.map((work) => (
                 <Piece key={work.id} work={work} onOpen={setOpen} />
               ))}
@@ -291,15 +322,15 @@ export function MuseumView({
         <section className="room">
           <header className="room-head">
             <p className="room-index">01</p>
-            <h2>An empty wall</h2>
-            <p>Nothing in this diary has been logged yet.</p>
+            <h2>Nothing logged yet</h2>
+            <p>No films have been marked watched.</p>
           </header>
         </section>
       )}
 
       {museum.likes.length ? (
         <RoomBlock room={roomById("liked")!}>
-          <Wall label="Liked films">
+          <Wall label="Loved">
             {museum.likes.map((work) => (
               <Piece key={work.id} work={work} onOpen={setOpen} />
             ))}
@@ -367,8 +398,7 @@ export function MuseumView({
 
       <footer className="colophon">
         <p>
-          Salon reads a public Letterboxd feed, or a zip you already downloaded. It is not
-          Letterboxd.
+          myboxdmuseum puts a Letterboxd profile in lights. It is not Letterboxd.
         </p>
         <Signature />
       </footer>
@@ -393,11 +423,11 @@ export function MuseumView({
               // eslint-disable-next-line @next/next/no-img-element -- Letterboxd already serves a cropped poster
               <img src={open.posterUrl} alt="" />
             ) : null}
-            <p className="eyebrow">Wall label</p>
+            <p className="eyebrow">About this one</p>
             <h3 id="label-title">{open.title}</h3>
             <Meta work={open} />
             {open.tags.length ? <p className="tags">{open.tags.join(" · ")}</p> : null}
-            {open.review ? <p className="label-review">{open.review}</p> : <p className="quiet">No writing on this one.</p>}
+            {open.review ? <p className="label-review">{open.review}</p> : <p className="quiet">No review on this one.</p>}
             {open.link ? (
               <a className="external" href={open.link} target="_blank" rel="noreferrer">
                 View on Letterboxd
@@ -410,43 +440,118 @@ export function MuseumView({
   );
 }
 
-function Upright({ bars }: { bars: Tally[] }) {
-  const peak = Math.max(...bars.map((bar) => bar.count), 1);
+function LineChart({ bars }: { bars: Tally[] }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const gradientId = useId().replace(/:/g, "");
+
+  useEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    const measure = () => setWidth(Math.round(node.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const summary = bars.map((bar) => `${bar.label}: ${bar.count.toLocaleString("en-GB")}`).join(", ");
+
   return (
-    <div className="chart-up" role="img" aria-label={bars.map((bar) => `${bar.label}: ${bar.count}`).join(", ")}>
-      {bars.map((bar) => (
-        <div key={bar.label} className="chart-col">
-          <span className="chart-track">
-            <span
-              className={bar.count ? "chart-stack" : "chart-stack is-empty"}
-              style={{ ["--h" as string]: `${(bar.count / peak) * 100}%` }}
-            >
-              {bar.count ? <span className="chart-count">{bar.count}</span> : null}
-              <span className="chart-fill" />
-            </span>
-          </span>
-          <span className="chart-label">{bar.label}</span>
-        </div>
-      ))}
+    <div className="line-frame" ref={frame} role="img" aria-label={summary}>
+      {width > 0 ? <LineChartSvg bars={bars} width={width} gradientId={gradientId} /> : null}
     </div>
   );
 }
 
-function Flat({ bars }: { bars: Tally[] }) {
+function LineChartSvg({ bars, width, gradientId }: { bars: Tally[]; width: number; gradientId: string }) {
+  const height = 196;
+  const short = bars.every((bar) => bar.label.length <= 3);
+  const padX = short ? 16 : 30;
+  const padTop = 22;
+  const padBottom = 28;
+  const baseline = height - padBottom;
+  const innerW = Math.max(width - padX * 2, 1);
+  const innerH = baseline - padTop;
   const peak = Math.max(...bars.map((bar) => bar.count), 1);
+  const last = bars.length - 1;
+  const points = bars.map((bar, index) => ({
+    ...bar,
+    x: last === 0 ? width / 2 : padX + (index / last) * innerW,
+    y: baseline - (bar.count / peak) * innerH,
+  }));
+  const line = points.map((point) => `${point.x},${point.y}`).join(" ");
+  const area = `M ${points[0].x} ${baseline} L ${points.map((point) => `${point.x} ${point.y}`).join(" L ")} L ${points[last].x} ${baseline} Z`;
+  const gap = last === 0 ? innerW : innerW / last;
+  const labeled = indexesThatFit(bars.length, gap, short ? 30 : 54);
+  const counted = new Set<number>();
+  let lastPeak = -Infinity;
+  points.forEach((point, index) => {
+    if (point.count !== peak || point.count === 0) return;
+    if ((index - lastPeak) * gap < 36) return;
+    counted.add(index);
+    lastPeak = index;
+  });
+  if (gap >= 46) {
+    points.forEach((point, index) => {
+      if (point.count > 0) counted.add(index);
+    });
+  }
+
   return (
-    <div className="chart-flat" role="img" aria-label={bars.map((bar) => `${bar.label}: ${bar.count}`).join(", ")}>
-      {bars.map((bar) => (
-        <div key={bar.label} className="chart-row">
-          <span className="chart-label">{bar.label}</span>
-          <span className="chart-track">
-            <span className="chart-fill" style={{ width: `${(bar.count / peak) * 100}%` }} />
-          </span>
-          <span className="chart-count">{bar.count}</span>
-        </div>
+    <svg className="line-chart" viewBox={`0 0 ${width} ${height}`} width={width} height={height} aria-hidden="true">
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--brass)" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="var(--brass)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {[0, 0.5, 1].map((step) => {
+        const y = baseline - step * innerH;
+        return <line key={step} className="line-grid" x1={padX} x2={width - padX} y1={y} y2={y} />;
+      })}
+      {last > 0 ? <path className="line-area" d={area} fill={`url(#${gradientId})`} /> : null}
+      {last > 0 ? <polyline className="line-glow" points={line} /> : null}
+      {last > 0 ? <polyline className="line-stroke" points={line} /> : null}
+      {points.map((point, index) => (
+        <g key={`${point.label}-${index}`}>
+          <circle className="line-dot" cx={point.x} cy={point.y} r="3.5">
+            <title>{`${point.label}: ${point.count.toLocaleString("en-GB")}`}</title>
+          </circle>
+          {counted.has(index) ? (
+            <text className="line-count" x={point.x} y={Math.max(point.y - 10, 12)} textAnchor="middle">
+              {point.count.toLocaleString("en-GB")}
+            </text>
+          ) : null}
+          {labeled.has(index) ? (
+            <text
+              className="line-label"
+              x={point.x}
+              y={height - 8}
+              textAnchor={short ? "middle" : index === 0 ? "start" : index === last ? "end" : "middle"}
+            >
+              {point.label}
+            </text>
+          ) : null}
+        </g>
       ))}
-    </div>
+    </svg>
   );
+}
+
+function indexesThatFit(count: number, gap: number, minPx: number) {
+  if (count <= 1) return new Set([0]);
+  const room = Math.max(2, Math.floor(((count - 1) * gap) / minPx) + 1);
+  const shown = Math.min(count, room);
+  const picks = [...new Set(Array.from({ length: shown }, (_, index) => Math.round((index * (count - 1)) / (shown - 1))))];
+  const kept = [picks[0]];
+  const last = picks[picks.length - 1];
+  for (let index = 1; index < picks.length - 1; index += 1) {
+    const point = picks[index];
+    if ((point - kept[kept.length - 1]) * gap >= minPx && (last - point) * gap >= minPx) kept.push(point);
+  }
+  kept.push(last);
+  return new Set(kept);
 }
 
 function mark(rating: number): string {

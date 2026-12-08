@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { access, mkdtemp, rm } from "node:fs/promises";
+import { access, mkdir, rm } from "node:fs/promises";
 import https from "node:https";
 import net from "node:net";
 import { tmpdir } from "node:os";
@@ -42,7 +42,7 @@ function readInsecure(url: string): Promise<{ status: number; body: string }> {
         rejectUnauthorized: false,
         headers: {
           Accept: "text/html",
-          "User-Agent": "Salon/0.1 (reads a public Letterboxd profile)",
+          "User-Agent": "myboxdmuseum/0.1 (Letterboxd profile reader)",
         },
       },
       (response) => {
@@ -62,7 +62,7 @@ async function readProfile(url: string): Promise<{ status: number; body: string 
     const response = await fetch(url, {
       headers: {
         Accept: "text/html",
-        "User-Agent": "Salon/0.1 (reads a public Letterboxd profile)",
+        "User-Agent": "myboxdmuseum/0.1 (Letterboxd profile reader)",
       },
       cache: "no-store",
     });
@@ -212,11 +212,18 @@ async function favouritesHtml(url: string): Promise<string> {
   const bin = await browserBin();
   if (!bin) return "";
   const port = await freePort();
-  const dir = await mkdtemp(join(tmpdir(), "salon-profile-"));
+  const dir = join(tmpdir(), "salon-letterboxd-chrome");
+  await mkdir(dir, { recursive: true });
+  await Promise.all(
+    ["SingletonLock", "SingletonCookie", "SingletonSocket"].map((name) =>
+      rm(join(dir, name), { force: true }).catch(() => undefined),
+    ),
+  );
   const child = spawn(
     bin,
     [
       `--remote-debugging-port=${port}`,
+      `--remote-allow-origins=*`,
       `--user-data-dir=${dir}`,
       "--no-first-run",
       "--no-default-browser-check",
@@ -231,8 +238,8 @@ async function favouritesHtml(url: string): Promise<string> {
 
   try {
     let socketUrl = "";
-    for (let attempt = 0; attempt < 20 && !socketUrl; attempt += 1) {
-      await delay(250);
+    for (let attempt = 0; attempt < 40 && !socketUrl; attempt += 1) {
+      await delay(300);
       try {
         const list = (await fetch(`http://127.0.0.1:${port}/json/list`).then((response) =>
           response.json(),
@@ -279,31 +286,31 @@ async function favouritesHtml(url: string): Promise<string> {
     };
 
     let html = "";
-    for (let attempt = 0; attempt < 16 && !html; attempt += 1) {
-      await delay(400);
+    const deadline = Date.now() + 28000;
+    while (Date.now() < deadline && !html) {
+      await delay(500);
+      const lastChance = deadline - Date.now() < 1500;
       const result = await call("Runtime.evaluate", {
         expression: `(() => {
-          const root = document.querySelector('.profile-statistic, #favourites, .js-bio');
-          if (!root) return '';
-          if (!window.__salonPosterWait) window.__salonPosterWait = Date.now();
-          const fav = document.querySelector('#favourites');
-          const imgs = fav ? [...fav.querySelectorAll('img')] : [];
-          const waiting = !!fav && (imgs.length === 0 || imgs.some((img) => {
-            const src = img.currentSrc || img.src || '';
-            return !src || src.includes('empty-poster');
-          }));
-          if (waiting && Date.now() - window.__salonPosterWait < 6000) return '';
-          return document.documentElement.outerHTML;
+          if ((document.title || "").includes("Just a moment")) return "";
+          if (document.querySelector("#favourites [data-item-name]")) {
+            return document.documentElement.outerHTML;
+          }
+          if (${lastChance ? "true" : "false"} && document.querySelector(".profile-statistic, .js-bio")) {
+            return document.documentElement.outerHTML;
+          }
+          return "";
         })()`,
         returnByValue: true,
       });
-      html = result.result?.value ?? "";
+      const value = result.result?.value ?? "";
+      if (value.includes("data-item-name=") || (lastChance && value.includes("profile-statistic"))) html = value;
     }
+    await call("Browser.close", {}).catch(() => undefined);
     socket.close();
     return html;
   } finally {
     stopBrowser(child);
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -408,7 +415,6 @@ async function readProfileBundle(username: string): Promise<{
   histogram: Tally[];
 }> {
   "use cache";
-  cacheLife("minutes");
   const posterSource = "official-poster-endpoint";
   void posterSource;
   const url = `https://letterboxd.com/${encodeURIComponent(username)}/`;
@@ -431,21 +437,37 @@ async function readProfileBundle(username: string): Promise<{
       html = "";
     }
   }
+  if (!html) throw new Error("The profile page did not load.");
   const figures = figuresFromHtml(html);
   figures.reviews = await reviewsPromise;
+  const favorites = favoritesFromHtml(html);
+  if (favorites.length) cacheLife("minutes");
+  else cacheLife("seconds");
   return {
-    favorites: await withOfficialPosters(favoritesFromHtml(html)),
+    favorites: await withOfficialPosters(favorites),
     figures,
     bio: bioFromHtml(html),
     histogram: histogramFromHtml(html),
   };
 }
 
+const profileReads = new Map<string, ReturnType<typeof readProfileBundle>>();
+
+function readSharedProfile(username: string) {
+  const current = profileReads.get(username);
+  if (current) return current;
+  const job = readProfileBundle(username).finally(() => {
+    profileReads.delete(username);
+  });
+  profileReads.set(username, job);
+  return job;
+}
+
 export async function loadProfile(
   username: string,
   diary: Work[],
 ): Promise<{ favorites: Work[]; figures: ProfileFigures; bio: string | null; histogram: Tally[] }> {
-  const bundle = await readProfileBundle(username);
+  const bundle = await readSharedProfile(username);
   return {
     ...bundle,
     favorites: bundle.favorites.map((work) => withDiary(work, diary)),

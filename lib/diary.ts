@@ -39,7 +39,7 @@ function tlsIntercept(error: unknown): boolean {
 
 const FEED_HEADERS = {
   Accept: "application/rss+xml, application/xml, text/xml, */*",
-  "User-Agent": "Salon/0.1 (reads a public Letterboxd diary feed)",
+  "User-Agent": "myboxdmuseum/0.1 (Letterboxd profile reader)",
 };
 
 function readInsecure(
@@ -170,7 +170,7 @@ export async function fetchDiary(username: string): Promise<Museum> {
   }
 
   if (status === 404) {
-    throw new Error("No public diary under that name.");
+    throw new Error("No Letterboxd profile under that name.");
   }
   if (status !== 200 || !body.includes("<rss")) {
     throw new Error("Letterboxd did not return a diary.");

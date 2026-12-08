@@ -2,7 +2,10 @@ export function Skeleton() {
   return (
     <div className="salon loading-shell" aria-busy="true" aria-live="polite">
       <header className="bar">
-        <span className="brand">Salon</span>
+        <span className="brand">myboxdmuseum</span>
+        <span className="menu-toggle" aria-hidden="true">
+          <span className="menu-bars" />
+        </span>
         <nav className="rooms-nav" aria-hidden="true">
           <span className="shimmer-pill" />
           <span className="shimmer-pill" />
@@ -13,6 +16,17 @@ export function Skeleton() {
       </header>
 
       <section className="foyer">
+        <div className="identity">
+          <span className="portrait shimmer" aria-hidden="true" />
+          <div className="loading-copy">
+            <p className="eyebrow">One sec</p>
+            <span className="shimmer-title" />
+            <span className="shimmer-line wide" />
+            <span className="shimmer-line" />
+            <span className="shimmer-line short" />
+          </div>
+        </div>
+        <div className="foyer-row">
         <div className="favorites">
           <p className="eyebrow">Favorite films</p>
           <div className="favorites-row">
@@ -29,15 +43,7 @@ export function Skeleton() {
             ))}
           </div>
         </div>
-
-        <div className="identity">
-          <span className="portrait shimmer" aria-hidden="true" />
-          <div className="loading-copy">
-            <p className="eyebrow">A hanging</p>
-            <span className="shimmer-title" />
-            <span className="shimmer-line wide" />
-            <span className="shimmer-line" />
-            <span className="shimmer-line short" />
+        <div className="profile-stats">
             <dl className="counts" aria-label="Loading profile totals">
               {["Watched", "This year", "Reviews", "Watchlist"].map((label) => (
                 <div key={label}>
@@ -50,9 +56,9 @@ export function Skeleton() {
             </dl>
             <p className="loading-status">
               <span className="loading-dot" aria-hidden="true" />
-              Fetching the diary
+              Getting the films
             </p>
-          </div>
+        </div>
         </div>
       </section>
 

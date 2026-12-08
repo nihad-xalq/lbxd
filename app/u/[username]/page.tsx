@@ -92,8 +92,8 @@ async function loadDiary(username: string) {
 function Missing({ message, name }: { message: string; name?: string }) {
   return (
     <NotFoundView
-      eyebrow="No hanging"
-      title={name ? `${name} is not on the wall.` : "Nothing hung here."}
+      eyebrow="Not on the sign"
+      title={name ? `${name} isn't up there.` : "This screen is dark."}
       text={message}
     />
   );

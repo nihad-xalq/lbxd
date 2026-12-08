@@ -1,12 +1,10 @@
 import Link from "next/link";
 import { Signature } from "@/components/Signature";
 
-const EXAMPLE = "weristnihad";
-
 export function NotFoundView({
-  eyebrow = "Empty wall",
-  title = "Nothing hung here.",
-  text = "This path never opened a diary, or the hanging was taken down. The entrance still has every room you need.",
+  eyebrow = "Wrong marquee",
+  title = "This screen is dark.",
+  text = "Nothing is playing at this address. The front door is still lit.",
 }: {
   eyebrow?: string;
   title?: string;
@@ -16,27 +14,21 @@ export function NotFoundView({
     <div className="salon lost-page">
       <header className="bar">
         <Link className="brand" href="/">
-          Salon
+          myboxdmuseum
         </Link>
-        <a className="external" href="/archive">
-          Archive
-        </a>
       </header>
 
       <main className="lost flex flex-row justify-center items-center">
         <div className="lost-copy">
           <p className="eyebrow">{eyebrow}</p>
           <p className="lost-brand" aria-hidden="true">
-            Salon
+            myboxdmuseum
           </p>
           <h1>{title}</h1>
           <p className="lede">{text}</p>
           <div className="lost-actions">
             <Link className="lost-primary" href="/">
-              Return to the entrance
-            </Link>
-            <Link className="lost-secondary" href={`/u/${EXAMPLE}`}>
-              See a public diary
+              Back to the lights
             </Link>
           </div>
         </div>

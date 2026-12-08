@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans, Syne } from "next/font/google";
 import "./globals.css";
 
 const sans = Plus_Jakarta_Sans({
@@ -8,18 +8,23 @@ const sans = Plus_Jakarta_Sans({
   variable: "--font-sans",
 });
 
+const display = Syne({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-display",
+});
+
 export const metadata: Metadata = {
   title: {
-    default: "Salon",
-    template: "%s · Salon",
+    default: "myboxdmuseum",
+    template: "%s · myboxdmuseum",
   },
-  description:
-    "A museum of a Letterboxd diary. Recent public entries on the wall, or a full export read in the browser.",
+  description: "Type a Letterboxd name. Favorites, ratings, and the latest watches light up.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={sans.variable}>
+    <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <body>{children}</body>
     </html>
   );
